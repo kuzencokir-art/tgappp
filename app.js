@@ -2,64 +2,106 @@ const tg = window.Telegram.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
+  try { tg.setBackgroundColor('#050505'); } catch (e) {}
 }
 
 const grid = document.getElementById('binary-grid');
-const fileInput = document.getElementById('fileInput');
+const IMAGE_SRC = 'pic.jpg'; // имя файла картинки в репозитории
 
-const COLS = 50;
-const THRESHOLD = 110;
+const COLS = 48;            // количество цифр в ширину (40–55)
+const FONT_ASPECT = 1.65;   // соотношение высоты символа к ширине
+const BIT_THRESHOLD = 0.45; // порог: выше — '1', ниже — '0'
 
 const offCanvas = document.createElement('canvas');
 const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
 
-fileInput.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+let loadedImg = null;
 
-  const img = new Image();
-  img.onload = () => renderImageToBinary(img);
-  img.src = URL.createObjectURL(file);
+const img = new Image();
+img.onload = () => {
+  loadedImg = img;
+  render();
+};
+img.onerror = () => {
+  grid.innerHTML =
+    '<div style="color:#fff;padding:20px;font-family:sans-serif">Не найдена картинка pic.jpg</div>';
+};
+img.src = IMAGE_SRC;
+
+window.addEventListener('resize', () => {
+  if (loadedImg) render();
 });
 
-function renderImageToBinary(img) {
+function render() {
+  const img = loadedImg;
+  if (!img) return;
+
   const aspect = img.height / img.width;
-  const rows = Math.round(COLS * aspect * 1.6);
+  const rows = Math.max(1, Math.round((COLS * aspect) / FONT_ASPECT));
 
   offCanvas.width = COLS;
   offCanvas.height = rows;
-
   offCtx.drawImage(img, 0, 0, COLS, rows);
+
   const data = offCtx.getImageData(0, 0, COLS, rows).data;
+  const count = COLS * rows;
 
-  grid.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
-  grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  // Яркость каждого пикселя
+  const lums = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const p = i * 4;
+    lums[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+  }
 
-  const cellSize = Math.min(
-    (window.innerWidth - 20) / COLS,
-    (window.innerHeight - 80) / rows
-  );
-  grid.style.fontSize = `${cellSize}px`;
+  // Автоконтраст по 2% и 98% перцентилям
+  const sorted = Array.from(lums).sort((a, b) => a - b);
+  const lo = sorted[Math.floor(count * 0.02)];
+  const hi = sorted[Math.floor(count * 0.98)];
+  const range = Math.max(hi - lo, 1);
+
+  // Подгоняем сетку под размер экрана
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cellW = Math.min(vw / COLS, vh / (rows * FONT_ASPECT)) * 0.96;
+  const cellH = cellW * FONT_ASPECT;
+
+  grid.style.width = `${cellW * COLS}px`;
+  grid.style.height = `${cellH * rows}px`;
+  grid.style.gridTemplateColumns = `repeat(${COLS}, ${cellW}px)`;
+  grid.style.gridTemplateRows = `repeat(${rows}, ${cellH}px)`;
+  grid.style.fontSize = `${Math.min(cellW * 1.12, cellH * 0.88)}px`;
 
   let html = '';
 
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < COLS; x++) {
-      const i = (y * COLS + x) * 4;
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      const a = data[i + 3];
+      const idx = y * COLS + x;
+      const p = idx * 4;
 
-      const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+      const r = data[p];
+      const g = data[p + 1];
+      const b = data[p + 2];
+      const a = data[p + 3];
 
-      if (a < 40 || brightness < 20) {
+      if (a < 30) {
         html += `<span style="color:transparent">0</span>`;
-      } else {
-        const bit = brightness > THRESHOLD ? '1' : '0';
-        const color = `rgb(${Math.min(255, r + 30)}, ${Math.min(255, g + 30)}, ${Math.min(255, b + 30)})`;
-        html += `<span style="color:${color}">${bit}</span>`;
+        continue;
       }
+
+      const t = Math.max(0, Math.min(1, (lums[idx] - lo) / range));
+      const bit = t > BIT_THRESHOLD ? '1' : '0';
+
+      // Сохраняем оттенок (или серый), но поднимаем минимальную яркость,
+      // чтобы тёмные участки не пропадали на чёрном фоне
+      const targetLum = 65 + t * 190;
+      const origLum = Math.max(lums[idx], 20);
+      const scale = targetLum / origLum;
+
+      const R = Math.max(65, Math.min(255, Math.round(r * scale)));
+      const G = Math.max(65, Math.min(255, Math.round(g * scale)));
+      const B = Math.max(65, Math.min(255, Math.round(b * scale)));
+
+      html += `<span style="color:rgb(${R},${G},${B})">${bit}</span>`;
     }
   }
 
