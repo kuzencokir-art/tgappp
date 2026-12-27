@@ -8,11 +8,46 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #000; /* запасной фон, если тема не подгрузилась */
+  background: var(--tg-theme-bg-color, #000);
+  color: var(--tg-theme-text-color, #fff);
+  font-family: monospace;
 }
 
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+#binary-grid {
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+  padding-bottom: 60px;
+}
+
+#binary-grid span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: monospace;
+  line-height: 1;
+  font-weight: bold;
+}
+
+#fileInput {
+  display: none;
+}
+
+.upload-btn {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--tg-theme-button-color, #2ea6ff);
+  color: var(--tg-theme-button-text-color, #fff);
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-family: sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  z-index: 10;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
 }
