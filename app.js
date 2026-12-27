@@ -6,7 +6,7 @@ if (tg) {
 }
 
 const grid = document.getElementById('binary-grid');
-const IMAGE_SRC = 'pic.jpg?v=' + Date.now(); // имя файла картинки в репозитории
+const IMAGE_SRC = 'u.jpg?v=' + Date.now(); // имя файла картинки в репозитории
 
 const COLS = 48;            // количество цифр в ширину (40–55)
 const FONT_ASPECT = 1.65;   // соотношение высоты символа к ширине
